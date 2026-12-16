@@ -62,13 +62,22 @@ PROJECT_C	= $(addprefix $(SRC_DIR)/,$(SOURCES)) $(SRC_DIR)/uxhw.c
 PROJECT_C_OBJ	= $(PROJECT_C:.c=.o)
 
 #
+#	`-MMD -MP` makes the compiler write a `.d` file next to each object,
+#	listing the headers that the object's source includes. The `-include`
+#	at the end of this Makefile reads them, so that editing a header
+#	rebuilds every object that uses it.
+#
+DEPFLAGS	= -MMD -MP
+PROJECT_C_DEP	= $(PROJECT_C_OBJ:.o=.d)
+
+#
 #	`kiss_fft.c` is the unmodified third-party KISS FFT source. Silence its
 #	one signed/unsigned comparison warning rather than edit it.
 #
 $(SRC_DIR)/kiss_fft.o: CFLAGS += -Wno-sign-compare
 
 $(SRC_DIR)/%.o: $(SRC_DIR)/%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(BINARY): $(PROJECT_C_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(PROJECT_C_OBJ) $(LIBS)
@@ -78,4 +87,11 @@ $(BINARY): $(PROJECT_C_OBJ)
 local-build: $(BINARY)
 
 clean:
-	rm -f $(PROJECT_C_OBJ) $(BINARY)
+	rm -f $(PROJECT_C_OBJ) $(PROJECT_C_DEP) $(BINARY)
+
+#
+#	Header dependencies written by `-MMD -MP`, see `DEPFLAGS`. They do not
+#	exist before the first build, hence `-include`. They come last, so that
+#	none of their rules becomes the default target.
+#
+-include $(PROJECT_C_DEP)
